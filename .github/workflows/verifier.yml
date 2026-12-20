@@ -39,3 +39,5 @@ jobs:
           node-version: '22'
       - name: Replay them through the browser port
         run: node tools/check-tdx-verifier.mjs differential.json
+      - name: Check verifier page request lifecycle
+        run: node --experimental-vm-modules --test verify/verify-page.test.js
