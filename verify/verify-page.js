@@ -4,7 +4,7 @@
  */
 import { verifyTdxQuote } from './tdx-verify.js';
 import { checkKeyBinding } from './key-binding.js';
-import { render } from './verify-render.js';
+import { render, renderLoadError } from './verify-render.js';
 
 const CAPTURES = {
   keybind: {
@@ -37,7 +37,7 @@ async function runCapture(key) {
     const record = capture.record ? (await (await fetchOk(capture.record, 'the TRACE record')).json()).record : null;
     await run(quote, capture.label, record);
   } catch (error) {
-    $('term-body').replaceChildren(line(error.message, 'alert'));
+    renderLoadError(error);
   }
 }
 

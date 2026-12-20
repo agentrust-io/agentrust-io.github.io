@@ -60,3 +60,31 @@ test('rejected bare quote retains both unchecked record outcomes', t => {
   const elements = renderOutcome(t, false, null);
   assert.match(elements['run-status'].textContent, /quote REJECTED; record binding NOT CHECKED/);
 });
+
+
+test('capture loading failure reaches the real page error renderer', { timeout: 3000 }, async t => {
+  const elements = Object.fromEntries(['term-title', 'term-body', 'fields', 'run-status',
+    'quote-file', 'load-file', 'verifier'].map(id => [id, new Element()]));
+  for (const element of Object.values(elements)) element.addEventListener = () => {};
+  let rendered;
+  const finished = new Promise(resolve => { rendered = resolve; });
+  elements['term-body'].replaceChildren = function (...children) {
+    this.children = children;
+    rendered();
+  };
+  const previous = globalThis.document;
+  globalThis.document = { getElementById: id => elements[id], createElement: () => new Element(),
+    querySelectorAll: () => [] };
+  t.mock.method(globalThis, 'fetch', async () => { throw new Error('capture unavailable'); });
+  try {
+    // This imports the actual controller and runs its initial capture request,
+    // including catch(), rather than testing a renderer helper in isolation.
+    await import('./verify-page.js');
+    await finished;
+    assert.equal(elements['term-body'].textContent, 'capture unavailable');
+    assert.equal(elements['term-body'].children[0].className, 'alert');
+  } finally {
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
+  }
+});
