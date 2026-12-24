@@ -129,7 +129,7 @@
 <section id="run">
   <span class="label">Run it</span>
   <h2>Check a capture, or bring your own</h2>
-  <p>The check starts by itself when the page loads, using capture 3. You do not need to do anything. Each line ends in PASS or FAIL, and the last line gives the verdict: ACCEPTED means the report is genuine.</p>
+  <p>The check starts by itself when the page loads, using capture 3. You do not need to do anything. The check reports the TDX quote verification, TRACE record-to-quote key binding, and TRACE record signature verification separately. ACCEPTED under TDX quote verification refers only to the quote.</p>
   <p>To check something else, click another capture, or load a quote file from your own computer. Your file is read in this browser and never sent anywhere. New to these terms? See <a href="/#plain-terms">the site's plain-English list</a>.</p>
 
   <noscript>
@@ -157,7 +157,8 @@
       <li><strong>step 2:</strong> Intel's quoting enclave, a small Intel program on the same chip, vouches for that key.</li>
       <li><strong>step 3:</strong> that vouching is signed by the chip's own Intel certificate (PCK).</li>
       <li><strong>step 4:</strong> the certificates lead back to Intel's root certificate, which is built into this page.</li>
-      <li><strong>key binding</strong> (capture 3 only): the report names the key that signed a TRACE receipt published beside it.</li>
+      <li><strong>TRACE record-to-quote key binding:</strong> PASS means the public key named in the record, its embedded quote, and its claimed MRTD match the quote; FAIL means at least one check did not match. NOT CHECKED means no record was supplied (captures 1 and 2 or a local quote).</li>
+      <li><strong>TRACE record signature verification:</strong> NOT CHECKED in this browser. The signature on the published capture 3 record is checked separately by the Python SDK in CI.</li>
     </ul>
     <p>Capture 3 links the hardware report to a signed TRACE receipt. Software inside the protected machine created a signing key and wrote its fingerprint (a SHA-256 hash) into the report. The <a href="fixtures/gcp-tdx-2026-09-14-keybind_record.json">receipt</a> and the <a href="fixtures/gcp-tdx-2026-09-14-capture.py">program that made both</a> are published here. Captures 1 and 2 are earlier reports from a different protected virtual machine. They carry fingerprints of manifests whose contents were not published, so they show only that the chip is genuine.</p>
 
@@ -172,8 +173,8 @@
 <section id="limits">
   <span class="label">Scope</span>
   <h2>What this proves, and what it does not</h2>
-  <p>A pass means a genuine Intel TDX processor produced and signed this report, through a chain of certificates that ends at Intel's root.</p>
-  <p>For capture 3 it also means the TRACE receipt was signed by a key created inside that protected machine. In the TRACE runtime evidence profile, this is the <code>attested</code> grade.</p>
+  <p>ACCEPTED under TDX quote verification means a genuine Intel TDX processor produced and signed this report, through a chain of certificates that ends at Intel's root.</p>
+  <p>For capture 3, the record-to-quote key binding checks the key named in the TRACE receipt against the quote. The <a href="https://github.com/agentrust-io/agentrust-io.github.io/blob/main/tools/check-key-binding.py">Python CI check</a> also verifies the published record's signature, establishing that it was signed by a key created inside the protected machine in this capture. In the TRACE runtime evidence profile, this is the <code>attested</code> grade. The browser does not verify the record signature itself.</p>
   <div class="callout caution">
     <p><strong>It does not show that the software inside was the software anyone intended.</strong> The page shows the software fingerprints but does not compare them with expected values. The receipt names no model and no policy: it exists only to show the key link, and says so in its own fields.</p>
   </div>
