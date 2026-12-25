@@ -46,10 +46,9 @@ async function page() {
     if (specifier === './key-binding.js') return new vm.SyntheticModule(['checkKeyBinding'], function () {
       this.setExport('checkKeyBinding', (...args) => seams.bind(...args));
     }, { context });
-    // PR #107 extracts the real renderer. Keep this controller test usable both
-    // before and after that independent presentation change merges.
+    // Link the real renderer in the same DOM context as the controller.
     if (specifier === './verify-render.js') return new vm.SourceTextModule(
-      await readFile(new URL(specifier, import.meta.url), 'utf8'), { context });
+      await readFile(new URL('./verify-render.js', import.meta.url), 'utf8'), { context });
     throw new Error(`Unexpected import ${specifier}`);
   });
   await module.evaluate();
@@ -155,3 +154,30 @@ test('local file selection supersedes an in-flight capture', async () => {
   old.resolve(response()); await pending;
   selected(p, 'latest.bin');
 });
+
+// Reject only after the old operation has actually entered the selected stage.
+for (const stage of ['verify', 'bind', 'file']) {
+  test(`late ${stage} rejection leaves the newer result intact`, async () => {
+    const p = await page();
+    const old = deferred(), entered = deferred();
+    const stall = () => { entered.resolve(); return old.promise; };
+    if (stage === 'verify') {
+      let calls = 0;
+      p.seams.verify = () => ++calls === 1 ? stall() : Promise.resolve(result());
+    }
+    if (stage === 'bind') p.seams.bind = stall;
+    const pending = stage === 'file'
+      ? p.file({ name: 'old.bin', arrayBuffer: stall })
+      : p.select('keybind');
+    await entered.promise;
+    await p.select('manifest');
+    const before = Object.fromEntries(['run-status', 'term-body', 'term-title', 'fields']
+      .map(id => [id, p.elements[id].textContent]));
+    assert.match(before['run-status'], /quote ACCEPTED; record binding NOT CHECKED/);
+    assert.ok(p.elements.fields.children.length > 0);
+    old.reject(new Error('old selection failed'));
+    await pending;
+    selected(p, 'tdx_quote_manifest.bin');
+    for (const [id, value] of Object.entries(before)) assert.equal(p.elements[id].textContent, value);
+  });
+}
