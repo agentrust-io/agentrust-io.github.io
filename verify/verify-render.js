@@ -3,7 +3,7 @@ const WORDS = { pass: ['PASS', 'ok'], fail: ['FAIL', 'alert'], 'not-run': ['not 
 
 const $ = (id) => document.getElementById(id);
 
-function line(text, kind) {
+export function line(text, kind) {
   const div = document.createElement('div');
   if (kind) div.className = kind;
   div.textContent = text;
@@ -64,8 +64,4 @@ export function render(result, label, size, binding) {
   });
   const bindingStatus = binding ? (bound ? 'PASS' : 'FAIL') : 'NOT CHECKED (no record supplied)';
   $('run-status').textContent = `${label}: quote ${quoteStatus}; record binding ${bindingStatus}; record signature NOT CHECKED`;
-}
-
-export function renderLoadError(error) {
-  $('term-body').replaceChildren(line(error.message, 'alert'));
 }

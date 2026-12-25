@@ -4,7 +4,7 @@
  */
 import { verifyTdxQuote } from './tdx-verify.js';
 import { checkKeyBinding } from './key-binding.js';
-import { render, renderLoadError } from './verify-render.js';
+import { line, render } from './verify-render.js';
 
 const CAPTURES = {
   keybind: {
@@ -18,10 +18,35 @@ const CAPTURES = {
 
 const $ = (id) => document.getElementById(id);
 
-async function run(bytes, label, record) {
-  $('run-status').textContent = `Verifying ${label}`;
-  const result = await verifyTdxQuote(bytes);
-  render(result, label, bytes.byteLength, record ? await checkKeyBinding(result, record, bytes) : null);
+// A result belongs only to the most recently selected input. Reads and
+// verification may finish out of order; stale completions never update the UI.
+let latestRequest = 0;
+
+function requestMessage(text, kind) {
+  $('term-body').replaceChildren(line(text, kind));
+}
+
+async function run(load, label) {
+  const request = ++latestRequest;
+  $('term-title').textContent = `verify ${label}`;
+  requestMessage(`Loading ${label}`, 'dim');
+  $('fields').replaceChildren();
+  $('run-status').textContent = `${label}: loading`;
+  try {
+    const { bytes, record } = await load();
+    if (request !== latestRequest) return;
+    $('run-status').textContent = `Verifying ${label}`;
+    const result = await verifyTdxQuote(bytes);
+    if (request !== latestRequest) return;
+    const binding = record ? await checkKeyBinding(result, record, bytes) : null;
+    if (request !== latestRequest) return;
+    render(result, label, bytes.byteLength, binding);
+  } catch (error) {
+    if (request !== latestRequest) return;
+    requestMessage(error instanceof Error ? error.message : String(error), 'alert');
+    $('fields').replaceChildren();
+    $('run-status').textContent = `${label}: could not verify`;
+  }
 }
 
 async function fetchOk(file, label) {
@@ -30,15 +55,13 @@ async function fetchOk(file, label) {
   return response;
 }
 
-async function runCapture(key) {
+function runCapture(key) {
   const capture = CAPTURES[key];
-  try {
-    const quote = new Uint8Array(await (await fetchOk(capture.file, capture.label)).arrayBuffer());
+  return run(async () => {
+    const bytes = new Uint8Array(await (await fetchOk(capture.file, capture.label)).arrayBuffer());
     const record = capture.record ? (await (await fetchOk(capture.record, 'the TRACE record')).json()).record : null;
-    await run(quote, capture.label, record);
-  } catch (error) {
-    renderLoadError(error);
-  }
+    return { bytes, record };
+  }, capture.label);
 }
 
 document.querySelectorAll('[data-capture]').forEach((button) => {
@@ -50,8 +73,9 @@ $('load-file').addEventListener('click', () => input.click());
 input.addEventListener('change', async () => {
   const file = input.files && input.files[0];
   if (!file) return;
-  await run(new Uint8Array(await file.arrayBuffer()), file.name);
+  // Reset immediately so retrying the same file fires change, even after a read error.
   input.value = '';
+  await run(async () => ({ bytes: new Uint8Array(await file.arrayBuffer()) }), file.name);
 });
 
 $('verifier').hidden = false;

@@ -70,7 +70,7 @@ test('capture loading failure reaches the real page error renderer', { timeout: 
   const finished = new Promise(resolve => { rendered = resolve; });
   elements['term-body'].replaceChildren = function (...children) {
     this.children = children;
-    rendered();
+    if (children[0]?.className === 'alert') rendered();
   };
   const previous = globalThis.document;
   globalThis.document = { getElementById: id => elements[id], createElement: () => new Element(),
@@ -83,6 +83,8 @@ test('capture loading failure reaches the real page error renderer', { timeout: 
     await finished;
     assert.equal(elements['term-body'].textContent, 'capture unavailable');
     assert.equal(elements['term-body'].children[0].className, 'alert');
+    assert.equal(elements['run-status'].textContent, 'keybind_quote.bin: could not verify');
+    assert.equal(elements.fields.children.length, 0);
   } finally {
     if (previous === undefined) delete globalThis.document;
     else globalThis.document = previous;
